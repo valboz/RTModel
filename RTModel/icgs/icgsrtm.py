@@ -1,5 +1,6 @@
 
 import os
+import sys
 import numpy as np
 import pandas as pd
 import VBMicrolensing
@@ -55,7 +56,6 @@ class ICGS:
         self.reference_chi2 = 0 # temp TODO add this!
         self.no_ld = no_ld
         self.overwrite = overwrite
-
 
         # General information on models
         self.modelcodes= ['PS','PX','BS','BO','LS','LX','LO','LK','TS','TX','TO']
@@ -273,7 +273,7 @@ class ICGS:
         pars = self.pars_template
         result_list = []
         if position == 0:
-            for grid_index in tqdm.trange(grid_pars.shape[0],mininterval=10,miniters=0,colour='red'):
+            for grid_index in tqdm.trange(grid_pars.shape[0],mininterval=10,miniters=0,colour='red',desc = 'Grid Progress',file=sys.stdout):
                 # assign grid parameters to pars
                 for i in range(len(self.scan_list)):
                     #check if they should be log. TODO put this outside of loop?

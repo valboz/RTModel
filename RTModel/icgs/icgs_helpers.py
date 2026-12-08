@@ -165,7 +165,7 @@ class SelectInitConds:
         n_models = self.grid_output.shape[0]
         delta_chi2 = self.reference_chi2 - self.grid_output.loc[:,'chi2']
 
-        print(f'max delta_chi2 = {np.max(delta_chi2)}')
+        print(f'\nmax delta_chi2 = {np.max(delta_chi2)}')
         self.grid_output['delta_chi2'] = delta_chi2
         q_values, s_values, alpha_values = self.grid_output.loc[:,'q'], self.grid_output.loc[:,'s'],self.grid_output.loc[:,'alpha']
         # Sort all models by chi2 (ascending)
