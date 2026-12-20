@@ -33,22 +33,61 @@ The `ICGS` module creates the following files in a directory called `GridOuputs`
 - `{modeltype}ICGSbest_models.csv`: a csv containing the inital conditions selected from the grid. The file name starts with the model category the grid was run on, e.g, `LSICGSbest_models.csv`.
 - `{modeltype}ICGS.csv`: a csv containing the model parameters and chi squared for every model on the grid.
 - The resulting inital conditions are also added to the RTModel initial conditions file (e.g, `LSInitConds.txt`). They can be appended to the initial conditions created by the `InitCond()` module or can overwrite them (see below)
+- Finally, the full grid json file (described below) is printed).
 
 ## Defining the Grid
-The ICGS works best when the parameters for a simpler model can be well defined. For example, if the PS fit returns relatively accurate parameters, the LS initial condition grid search can scan over `s`, `q`, and `alpha`, perturbatively searching for good solutions while holding the single lens parameters fixed. The user can tell the module which parameters to scan and which to hold fixed by providing it with a JSON file. A very sparse example of such a file for the LS model class is displayed below.
+The ICGS works best when the parameters for a simpler model can be well defined. For example, if the PS fit returns relatively accurate parameters, the LS initial condition grid search can scan over `s`, `q`, and `alpha`, perturbatively searching for good solutions while holding the single lens parameters fixed. The user can tell the module which parameters to scan and which to hold fixed by providing it with a JSON file. A very sparse example of such a file for the LS model class is displayed below. Examples of denser grids can be found in the directory [`grid_dictionaries`](https://github.com/jonhulberg/RTModel/tree/main/RTModel/icgs/grid_dictionaries).
 
 ```
 {"modelcode": "LS",
-"s":[0.9, 1.00,1.1],
-"q":[1.0e-06,  1.0e-05, 1.0e-04, 1.0e-03, 1.0e-02],
-"u0":[],
-"alpha":[-3.15 ,  0.0,  3.15],
-"rho":[0.001],
-"tE":[],
-"t0":[]
+"grid1": {
+  "s":[0.9, 1.00,1.1],
+  "q":[1.0e-06,  1.0e-05, 1.0e-04, 1.0e-03, 1.0e-02],
+  "u0":[],
+  "alpha":[-3.15 ,  0.0,  3.15],
+  "rho":[0.001],
+  "tE":[],
+  "t0":[],
+  "chi2:[]
+  "parallax_sign": [1]
+  },
 }
 ```
-Each key corresponds to a different model parameter. A parameter list with multiple values is scanned over in the grid search, and a list with only one value value is held fixed in the grid search. An empty list indicates that RTModel should find the parameter from the earlier RTModel fits performed for a simpler model. For example, for the LS category, setting `"tE" = []` means the code will find the best fitting PS model from the PS fitting process and use it's Einstein timescale. Additionally, the code will add the chi squared of this model to the dictionary so the chi squared improvement of the searched grid models can be computed later. If you specify every parameter in the grid dictionary, you should also provide this chi2 in the dictionary. 
+The user may provide multiple grids for `RTModel` to search over. This is useful for exploring degenerate regions of parameter space, including +/- $u0$ solutions when parallax is included. Each grid is represented by a sub-dictionary in the grid JSON file. Within each grid, every key corresponds to a different model parameter. A parameter list with multiple values is scanned over in the grid search, and a list with only one value value is held fixed in the grid search. An empty list indicates that RTModel should find the parameter from the earlier RTModel fits performed for a simpler model. For example, for the LS category, setting `"tE" = []` means the code will find the best fitting PS model from the PS fitting process and use it's Einstein timescale. Additionally, the code will add the chi squared of this model to the dictionary so the chi squared improvement of the searched grid models can be computed later. If you specify every parameter in the grid dictionary, you should also provide this chi2 in the dictionary. Finally, there is an optional keyword called `"parallax_sign"`, which is used to tell `RTModel` whether the retrieved predecessor model should be taken from a positive or negative `u0` model. An example file is provided below where multiple grids are used for a model with parallax.
+
+```
+{"modelcode": "LX",
+"u0_plus": {
+  "s":[0.9, 1.00,1.1],
+  "q":[1.0e-06,  1.0e-05, 1.0e-04, 1.0e-03, 1.0e-02],
+  "u0":[],
+  "alpha":[-3.15 ,  0.0,  3.15],
+  "rho":[0.001],
+  "tE":[],
+  "t0":[],
+  "piN":[],
+  "piE":[],
+  "chi2:[],
+  "parallax_sign": [1]
+  },
+  
+  "u0_minus": {
+  "s":[0.9, 1.00,1.1],
+  "q":[1.0e-06,  1.0e-05, 1.0e-04, 1.0e-03, 1.0e-02],
+  "u0":[],
+  "alpha":[-3.15 ,  0.0,  3.15],
+  "rho":[0.001],
+  "tE":[],
+  "t0":[],
+  "piN":[],
+  "piE":[],
+  "chi2:[],
+  "parallax_sign": [-1]
+  }
+}
+```
+
+
 
 Currently, support is only provided for retrieving fixed values from the PS and PX fits for LS and LX searches, respectively, but support will be added in the future for triple lens models. Additionally, the code for this parameter retrieval is written in the class [`FindFixedParameters()`](https://github.com/jonhulberg/RTModel/blob/7200091e7a1a828e01e8a64e2d141aa4d800ca49/RTModel/icgs/icgs_helpers.py#L7). Interested users can add a method for any of the model categories in  `RTModel` and recompile the code. 
 

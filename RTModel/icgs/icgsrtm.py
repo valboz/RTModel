@@ -3,11 +3,12 @@ import os
 import sys
 import numpy as np
 import pandas as pd
-import VBMicrolensing
-from joblib import Parallel, delayed
+import glob
 from .icgs_helpers import *
 import json
 import tqdm
+import VBMicrolensing
+from joblib import Parallel, delayed
 
 # @delayed
 # @wrap_non_picklable_objects
@@ -51,6 +52,8 @@ class ICGS:
 
         self.grid_dictionary = grid_dictionary
         self.model_type = self.grid_dictionary['modelcode']
+        self.grid_keys = list(self.grid_dictionary.keys())[1:]
+        self.grid_arrays = []
         self.Tol = Tol
         self.RelTol = RelTol
         self.reference_chi2 = 0 # temp TODO add this!
@@ -196,7 +199,7 @@ class ICGS:
             if(self.astrometric):
                 results = vbm.ESPLAstroLightCurve(pars, times)
             else:
-                self.results = vbm.ESPLLightCurveParallax(pars, times)
+                results = vbm.ESPLLightCurveParallax(pars, times)
         elif(self.modnumber == 2):
             results = vbm.BinSourceExtLightCurve(pars, times)
         elif(self.modnumber == 3):
@@ -228,6 +231,11 @@ class ICGS:
                 results = vbm.TripleAstroLightCurve(pars, times)
             else:
                 results = vbm.TripleLightCurveParallax(pars, times)
+        elif (self.modnumber == 10):
+            if (self.astrometric):
+                self.results = self.vbm.TripleAstroLightCurveOrbital(self.pars, self.t)
+            else:
+                self.results = self.vbm.TripleLightCurveOrbital(self.pars, self.t)
         if not results:
             print(f'Results: {results}')
             raise ValueError("Lightcurve not calculated!")
@@ -268,19 +276,21 @@ class ICGS:
     ### TODO (possibly) return chi2 in each filter.
     # @delayed
     # @wrap_non_picklable_objects
-    def calculate_lightcurve_wrapper(self,grid_pars,position):
+    def calculate_lightcurve_wrapper(self,grid_pars,grid_num,position):
         vbm = self.initialize_vbm()
         pars = self.pars_template
         result_list = []
+        scan_list = self.scan_lists[grid_num]
         if position == 0:
             for grid_index in tqdm.trange(grid_pars.shape[0],mininterval=10,miniters=0,colour='red',desc = 'Grid Progress',file=sys.stdout):
                 # assign grid parameters to pars
-                for i in range(len(self.scan_list)):
+
+                for i in range(len(scan_list)):
                     #check if they should be log. TODO put this outside of loop?
-                    if self.scan_list[i] in self.logposs[self.modnumber]:
-                        pars[self.scan_list[i]] = np.log(grid_pars[grid_index, i])
+                    if scan_list[i] in self.logposs[self.modnumber]:
+                        pars[scan_list[i]] = np.log(grid_pars[grid_index, i])
                     else:
-                        pars[self.scan_list[i]] = grid_pars[grid_index, i]
+                        pars[scan_list[i]] = grid_pars[grid_index, i]
                 total_chi2  = self.calculate(vbm,pars)
                 results = pars.copy()
                 #print(results)
@@ -290,12 +300,12 @@ class ICGS:
         else:
             for grid_index in range(grid_pars.shape[0]):
                 # assign grid parameters to pars
-                for i in range(len(self.scan_list)):
+                for i in range(len(scan_list)):
                     #check if they should be log. TODO put this outside of loop?
-                    if self.scan_list[i] in self.logposs[self.modnumber]:
-                        pars[self.scan_list[i]] = np.log(grid_pars[grid_index, i])
+                    if scan_list[i] in self.logposs[self.modnumber]:
+                        pars[scan_list[i]] = np.log(grid_pars[grid_index, i])
                     else:
-                        pars[self.scan_list[i]] = grid_pars[grid_index, i]
+                        pars[scan_list[i]] = grid_pars[grid_index, i]
                 total_chi2  = self.calculate(vbm,pars)
                 results = pars.copy()
                 #print(results)
@@ -308,144 +318,77 @@ class ICGS:
         if self.model_type not in self.modelcodes:
             raise ValueError("Specified model does not exist")
         # If model has parallax, must do two grids.
-        if (self.modnumber == 1 or self.modnumber == 3 or self.modnumber > 4):
-            #if parallax model, extract the grid dictionaries for +/- u0
-            u0_plus_grid_dictionary = self.grid_dictionary['u0_plus']
-            #u0_minus_grid_dictionary = self.grid_dictionary['u0_minus']
-            # Check to see if we must retrieve initial parameters from single lens predeccesor model.
-            for key in u0_plus_grid_dictionary:
-                if key != 'modelcode' and key != 'chi2' and len(u0_plus_grid_dictionary[key]) == 0:
-                    predecessor_model = FindFixedParameters(self.eventname, self.modnumber, self.nfil,
-                                                            self.grid_dictionary)
-                    self.grid_dictionary = predecessor_model.grid_dictionary
-                    break
-            with open('./gridfile.json','w') as f:
-                json.dump(self.grid_dictionary,fp=f)
-            u0_plus_grid_dictionary = self.grid_dictionary['u0_plus']
-            u0_minus_grid_dictionary = self.grid_dictionary['u0_minus']
 
-            self.reference_chi2 = []
-            self.reference_chi2.append(u0_plus_grid_dictionary['chi2'])
-            self.reference_chi2.append(u0_minus_grid_dictionary['chi2'])
-            self.scan_list = [] # list of indices for parameters that will be looped over
-            u0_plus_iterable_parameters_list = [] # list of parameter grids that get looped over
+        # loop over each grid provided to RTModel
+        for grid_name in self.grid_keys:
+            grid_dictionary = self.grid_dictionary[grid_name]
+            for key in grid_dictionary:
+                if key != 'modelcode' and key != 'chi2' and len(grid_dictionary[key]) == 0:
+                    predecessor_model = FindFixedParameters(self.eventname, self.modnumber, self.nfil,
+                                                            grid_dictionary)
+                    self.grid_dictionary[grid_name] = predecessor_model.grid_dictionary
+                    break
+
+        os.mkdir(f"{self.eventname}/GridOutputs")
+        with open(f"{self.eventname}/GridOutputs/gridfile.json", 'w') as f:
+            json.dump(self.grid_dictionary, fp=f)
+
+        self.reference_chi2 = []
+        self.scan_lists = []
+        for grid_name in self.grid_keys:
+            self.reference_chi2.append(self.grid_dictionary[grid_name]['chi2'])
+            scan_list = []  # list of indices for parameters that will be looped over
+            grid_iterable_parameters_list = []  # list of parameter grids that get looped over
             ### if any of the grid parameter arrays are empty, fill them from predecessor model (PS -> LS ...)
             parameter_index = 0
-            u0_plus_ngridpoints =  1
-            for key in u0_plus_grid_dictionary:
-                if key != 'modelcode' and key != 'chi2':
-                    u0_plus_ngridpoints *= len(u0_plus_grid_dictionary[key])  # to get number of grid models.
-                    if len(u0_plus_grid_dictionary[key]) > 1:
-                        self.scan_list.append(parameter_index)
-                        u0_plus_iterable_parameters_list.append(u0_plus_grid_dictionary[key])
+            ngridpoints = 1
+            for key in self.grid_dictionary[grid_name]:
+                if key != 'chi2':
+                    # to get number of grid models.
+                    # and parameters to scan over
+                    if len(self.grid_dictionary[grid_name][key]) > 1:
+                        ngridpoints *= len(self.grid_dictionary[grid_name][key])
+                        scan_list.append(parameter_index)
+                        grid_iterable_parameters_list.append(self.grid_dictionary[grid_name][key])
                     parameter_index += 1
-            u0_plus_grid_tuple = np.meshgrid(*u0_plus_iterable_parameters_list)
+            self.scan_lists.append(scan_list)
+            grid_tuple = np.meshgrid(*grid_iterable_parameters_list)
 
-            u0_minus_iterable_parameters_list = []
-            parameter_index = 0
-            u0_minus_ngridpoints = 1
-            for key in u0_minus_grid_dictionary:
-                if key != 'modelcode' and key != 'chi2':
-                    u0_minus_ngridpoints *= len(u0_minus_grid_dictionary[key])  # to get number of grid models.
-                    if len(u0_minus_grid_dictionary[key]) > 1:
-                        u0_minus_iterable_parameters_list.append(u0_minus_grid_dictionary[key])
-                    parameter_index += 1
-            u0_minus_grid_tuple = np.meshgrid(*u0_minus_iterable_parameters_list)
-            self.n_gridpoints = u0_plus_ngridpoints + u0_minus_ngridpoints # number of grid points
-            u0_plus_grid_array = np.zeros((u0_plus_ngridpoints,len(self.scan_list)))
-            u0_minus_grid_array = np.zeros((u0_minus_ngridpoints, len(self.scan_list)))
-            for i in range(len(self.scan_list)):
+            grid_array = np.zeros((ngridpoints,len(scan_list)))
+            for i in range(len(scan_list)):
                 #assign arrays from each grid tuple into single numpy array
-                u0_plus_grid_array[:,i] = u0_plus_grid_tuple[i].flatten()
-                u0_minus_grid_array[:, i] = u0_minus_grid_tuple[i].flatten()
-            self.grid_array = [u0_plus_grid_array,u0_minus_grid_array]
-            # for i in range(len(self.grid_array)):
-            #     np.savetxt(f'./grid{i}.txt',X=self.grid_array[i])
-        else:
-            #static model
-            for key in self.grid_dictionary:
-                if key != 'modelcode' and key != 'chi2' and len(self.grid_dictionary[key]) == 0:
-                    predecessor_model = FindFixedParameters(self.eventname, self.modnumber, self.nfil, self.grid_dictionary)
-                    self.grid_dictionary = predecessor_model.grid_dictionary
-                    break
-            self.reference_chi2 = self.grid_dictionary['chi2']
-            # now set up
-            self.scan_list = [] # list of indices for parameters that will be looped over
-            iterable_parameters_list = []
-            parameter_index = 0
-            self.n_gridpoints=1
-            for key in self.grid_dictionary:
-                if key!='modelcode' and key!='chi2':
-                    self.n_gridpoints*=len(self.grid_dictionary[key]) #to get number of grid models.
-                    if len(self.grid_dictionary[key])>1:
-                        self.scan_list.append(parameter_index)
-                        iterable_parameters_list.append(self.grid_dictionary[key])
-                    parameter_index +=1
-            grid_tuple = np.meshgrid(*iterable_parameters_list)
-            self.grid_array = np.zeros((self.n_gridpoints,len(self.scan_list)))
-            for i in range(len(self.scan_list)):
-                self.grid_array[:,i] = grid_tuple[i].flatten()
+                grid_array[:,i] = grid_tuple[i].flatten()
+            self.grid_arrays.append(grid_array)
 
     def search_grid(self):
-        if (self.modnumber == 1 or self.modnumber == 3 or self.modnumber > 4):
-            self.grid_results = []
-            dict_keys = ['u0_plus','u0_minus']
-            for j in range(2):
-                print(f'Starting ICGS for {dict_keys[j]} grid.')
-                grid_array_plx = self.grid_array[j]
-                self.pars_template = [self.grid_dictionary[dict_keys[j]][key][0] for key in
-                                      self.parnames[self.modnumber]]  # initialze a parameter array.
-
-
-                for i in self.logposs[self.modnumber]:
-                    self.pars_template[i] = np.log(self.pars_template[i])
-                #print(f"ICGS pars for {dict_keys[j]}: {self.pars_template}")
-                parallel = Parallel(n_jobs=self.ncores, verbose=0)
-                # split into self.ncores subarrays for parallel calculation
-
-                # split the grid points uniformly between each process by assigning them to different arrays.
-                # prevents one process from being much slower by getting all of the difficult parameters.
-                indices = []
-                for i in range(self.ncores):
-                    indices.append(np.arange(i, grid_array_plx.shape[0], step=self.ncores))
-                # self.grid_results = self.calculate_lightcurve_wrapper(self.grid_array)
-                grid_results = parallel(
-                    delayed(self.calculate_lightcurve_wrapper)(grid_array_plx[indices[i]],i) for i in range(self.ncores))
-                grid_results = np.concatenate(grid_results)
-                # del self.grid_array # just to save memory.
-                self.grid_results.append(grid_results)
-            self.grid_results = np.concatenate(self.grid_results)
-            column_names = self.parnames[self.modnumber] + ['chi2']
-            self.grid_results = pd.DataFrame(np.array(self.grid_results), columns=column_names)
-
-        else:
-            print('Starting ICGS')
-            self.pars_template = [self.grid_dictionary[key][0] for key in self.parnames[self.modnumber]] # initialze a parameter array.
+        self.grid_results = []
+        # Initialize outside loop to save time
+        parallel = Parallel(n_jobs=self.ncores, verbose=0)
+        for j in range(len(self.grid_keys)):
+            print(f'Starting ICGS for {self.grid_keys[j]} grid.')
+            grid_array = self.grid_arrays[j]
+            self.pars_template = [self.grid_dictionary[self.grid_keys[j]][key][0] for key in
+                                  self.parnames[self.modnumber]]
             for i in self.logposs[self.modnumber]:
                 self.pars_template[i] = np.log(self.pars_template[i])
 
-            parallel = Parallel(n_jobs=self.ncores,verbose=0)
-            #split into self.ncores subarrays for parallel calculation
-
-            # split the grid points uniformly between each process by assigning them to different arrays.
-            # prevents one process from being much slower by getting all of the difficult parameters.
             indices = []
             for i in range(self.ncores):
-                indices.append(np.arange(i, self.grid_array.shape[0], step=self.ncores))
+                indices.append(np.arange(i, grid_array.shape[0], step=self.ncores))
+            # self.grid_results = self.calculate_lightcurve_wrapper(self.grid_array)
+            grid_results = parallel(
+                delayed(self.calculate_lightcurve_wrapper)(grid_array[indices[i]], j, i) for i in range(self.ncores))
+            grid_results = np.concatenate(grid_results)
+            self.grid_results.append(grid_results)
 
-            #self.grid_results = self.calculate_lightcurve_wrapper(self.grid_array)
-
-            self.grid_results = parallel(delayed(self.calculate_lightcurve_wrapper)(self.grid_array[indices[i]],i) for i in range(self.ncores))
-            self.grid_results = np.concatenate(self.grid_results)
-            #del self.grid_array # just to save memory.
-            column_names = self.parnames[self.modnumber] +['chi2']
-            self.grid_results = pd.DataFrame(np.array(self.grid_results),columns=column_names)
-
+        self.grid_results = np.concatenate(self.grid_results)
+        column_names = self.parnames[self.modnumber] + ['chi2']
+        self.grid_results = pd.DataFrame(np.array(self.grid_results), columns=column_names)
         # And that's the grid :)
 
     def create_initial_conditions(self):
         #['PS', 'PX', 'BS', 'BO', 'LS', 'LX', 'LO', 'LK', 'TS', 'TX']
-        os.mkdir(f"{self.eventname}/GridOutputs")
+
         self.grid_results.to_csv(f"{self.eventname}/GridOutputs/{self.model_type}ICGS.csv",index=None,)
         init_conds_selector = SelectInitConds(self.modnumber, self.grid_results,self.eventname,self.reference_chi2)
         print(self.reference_chi2)

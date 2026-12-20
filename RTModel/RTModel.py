@@ -535,6 +535,7 @@ class RTModel:
                 #if no ICGS_modelcode or doesn't match, nothing happens.
                 if (self.ICGS_modelcode == self.modelcodes[phase//2-1]) and (self.ICGS_modelcode in self.InitCond_modelcategories):
                     self.ICGS()
+                    print("o " + time.asctime())
                 #Now Levmar
                 if(self.InitCond_modelcategories == None or self.modelcodes[phase//2-1] in self.InitCond_modelcategories):
                     self.launch_fits(self.modelcodes[phase//2-1]) 

@@ -68,33 +68,24 @@ class FindFixedParameters:
                 line = np.array(list(map(float, line.split(' '))))[[0, 1, 2, 3, 4, 5, 5 + 2 * self.nfil + 5]]
                 model_parameters.append(line)
 
-        # find best model parameters for RTModel PS fits
-        model_parameters = pd.DataFrame(model_parameters, columns=['u0', 'tE', 't0', 'rho', 'piN','piE','chi2'])
-        model_parameters_plus_u0 =model_parameters[model_parameters['u0'] >=0].sort_values('chi2').reset_index(drop=True)
-        model_parameters_minus_u0 = model_parameters[model_parameters['u0'] < 0].sort_values('chi2').reset_index(drop=True)
-        #print(model_parameters)
-        # print(model_parameters_plus_u0)
-        # print(model_parameters_minus_u0)
-        u0_plus_best_model = model_parameters_plus_u0.iloc[0, :]
-        u0_minus_best_model= model_parameters_minus_u0.iloc[0, :]
-        #print(best_model.shape)
-        u0_plus_grid_dictionary = self.grid_dictionary['u0_plus']
-        u0_minus_grid_dictionary = self.grid_dictionary['u0_minus']
+        # find best model parameters for RTModel PX fits
+        model_parameters = pd.DataFrame(model_parameters, columns=['u0', 'tE', 't0', 'rho', 'piN', 'piE', 'chi2'])
+        if self.grid_dictionary['parallax_sign'][0] <0:
+            model_parameters = model_parameters[model_parameters['u0'] < 0].sort_values('chi2').reset_index(drop=True)
 
-        # replace  empty lists in LX grid dictionary with PX parameters for best +/- u0 models
-        #+
-        for key in u0_plus_grid_dictionary:
-            if len(u0_plus_grid_dictionary[key]) == 0:
-                u0_plus_grid_dictionary[key] = [u0_plus_best_model[key]]
-        u0_plus_grid_dictionary['chi2'] = u0_plus_best_model['chi2']
-        #-
-        for key in u0_minus_grid_dictionary:
-            if len(u0_minus_grid_dictionary[key]) == 0:
-                u0_minus_grid_dictionary[key] = [u0_minus_best_model[key]]
-        u0_minus_grid_dictionary['chi2'] = u0_minus_best_model['chi2']
-        # assign to dictionary
-        self.grid_dictionary['u0_plus'] = u0_plus_grid_dictionary
-        self.grid_dictionary['u0_minus'] = u0_minus_grid_dictionary
+        elif self.grid_dictionary['parallax_sign'][0] >0:
+            model_parameters = model_parameters[model_parameters['u0'] >= 0].sort_values('chi2').reset_index(drop=True)
+
+        else: raise ValueError(f"Input {self.grid_dictionary['parallax_sign']} parallax_sign is invalid. ")
+        # print(model_parameters)
+        best_model = model_parameters.iloc[0, :]
+        # print(best_model.shape)
+        # replace  empty lists in LX grid dictionary with PS parameters
+        for key in self.grid_dictionary:
+            if len(self.grid_dictionary[key]) == 0:
+                self.grid_dictionary[key] = [best_model[key]]
+        self.grid_dictionary['chi2'] = best_model['chi2']
+
 
     def get_BS(self):
         raise ValueError(f"No strategy defined for model class BS")
@@ -165,7 +156,7 @@ class SelectInitConds:
         n_models = self.grid_output.shape[0]
         delta_chi2 = self.reference_chi2 - self.grid_output.loc[:,'chi2']
 
-        print(f'\nmax delta_chi2 = {np.max(delta_chi2)}')
+        print(f'- \nmax delta_chi2 = {np.max(delta_chi2)}')
         self.grid_output['delta_chi2'] = delta_chi2
         q_values, s_values, alpha_values = self.grid_output.loc[:,'q'], self.grid_output.loc[:,'s'],self.grid_output.loc[:,'alpha']
         # Sort all models by chi2 (ascending)
