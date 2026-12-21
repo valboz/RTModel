@@ -3,10 +3,12 @@ import subprocess
 import os
 import sys
 import glob
+import json
 import time
 from pathlib import Path
 from tqdm import tqdm
 import shutil
+from .icgs.icgsrtm import ICGS
 
 
 class RTModel:
@@ -44,6 +46,7 @@ class RTModel:
         print('Number of processors: {}'.format(self.nprocessors))
         self.config_Reader()
         self.config_InitCond()
+        self.config_ICGS()
         self.config_LevMar()
         self.config_ModelSelector()
         self.satellitedir = '.'
@@ -438,7 +441,37 @@ class RTModel:
             print('\033[30;43m'+e.stderr+'\033[m')
             print('\033[30;41m! Program stopped here!\033[m')
             self.done = True
-            
+
+
+    def config_ICGS(self,grid_dictionary=None,grid_file_path=None,Tol=0.01,RelTol=0.001,overwrite=False,cleanup_grid=False):
+        if grid_file_path is not None:
+            with open(grid_file_path) as f:
+                self.grid_dictionary = json.load(fp=f)
+                self.ICGS_modelcode = self.grid_dictionary['modelcode']
+        else:
+            if grid_dictionary is not None:
+                self.grid_dictionary = grid_dictionary
+                self.ICGS_modelcode = self.grid_dictionary['modelcode']
+            else:
+                self.ICGS_modelcode = None
+        self.Tol = Tol
+        self.RelTol = RelTol
+        self.overwrite = overwrite
+        self.cleanup_grid = cleanup_grid
+
+
+    def ICGS(self):
+        #If config_ICGS was given a model code, then run. Otherwise skip.
+        if self.ICGS_modelcode is not None:
+            print('- Launching: Initial Condition Grid Search')
+            self.icgs_object = ICGS(eventname=self.eventname,satellitedir=self.satellitedir,
+            Tol = self.Tol,RelTol = self.RelTol,ncores=self.nprocessors,grid_dictionary=self.grid_dictionary, overwrite = self.overwrite)
+            self.icgs_object.run()
+            print(f'- Finished Initial Condition Grid Search for {self.ICGS_modelcode}!')
+            if self.cleanup_grid:
+                self.cleanup_grid_search_models()
+
+
     def Finalizer(self):
         print('- Launching: Finalizer')
         print('  Making final assessment for this event')
@@ -492,11 +525,18 @@ class RTModel:
                 if(cleanup):
                     print('- Cleaning up preliminary models')
                     self.cleanup_preliminary_models()
+                    self.cleanup_grid_search_models()
                 print("- Analysis of " + self.eventname + " successfully completed!")
                 print("o " + time.asctime())
                 self.done = True
-            # Launch LevMar for next class
+            # Launch first ICGS and then LevMar for next class
             elif phase%2 == 1:
+                # If right model code for ICGS, run ICGS before LevMar fits
+                #if no ICGS_modelcode or doesn't match, nothing happens.
+                if (self.ICGS_modelcode == self.modelcodes[phase//2-1]) and (self.ICGS_modelcode in self.InitCond_modelcategories):
+                    self.ICGS()
+                    print("o " + time.asctime())
+                #Now Levmar
                 if(self.InitCond_modelcategories == None or self.modelcodes[phase//2-1] in self.InitCond_modelcategories):
                     self.launch_fits(self.modelcodes[phase//2-1]) 
                     print("o " + time.asctime())
@@ -509,9 +549,13 @@ class RTModel:
                 phase += 1
 
     def cleanup_preliminary_models(self):
-        if(os.path.exists('self.eventname/PreModels')):
-            shutil.rmtree('self.eventname/PreModels')
-            
+        if(os.path.exists(f'{self.eventname}/PreModels')):
+            shutil.rmtree(f'{self.eventname}/PreModels')
+    def cleanup_grid_search_models(self):
+        if(os.path.exists(f'{self.eventname}/GridOutputs')):
+            shutil.rmtree(f'{self.eventname}/GridOutputs')
+
+
     def archive_run(self, destination = None):
         olddir = os.getcwd()
         os.chdir(self.eventname)

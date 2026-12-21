@@ -1,9 +1,9 @@
-[build-system] 
+[build-system]
 requires = ["scikit-build-core>=0.10","VBMicrolensing>=5.5"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "RTModel"
+name = "RTModel" 
 description = "RTModel is a tool for microlensing event interpretation"
 version = "3.4.2" 
 keywords = ['Microlensing analysis and fitting']
@@ -21,10 +21,12 @@ classifiers = [
 ]
 dependencies = [
     "numpy",
+    "pandas",
     "pytest",
     "matplotlib", 
     "tqdm",
     "tabulate",
+    "joblib",
     "VBMicrolensing>=5.0"
 ]
 
