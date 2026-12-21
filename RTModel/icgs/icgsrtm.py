@@ -329,7 +329,9 @@ class ICGS:
                     self.grid_dictionary[grid_name] = predecessor_model.grid_dictionary
                     break
 
-        os.mkdir(f"{self.eventname}/GridOutputs")
+        if(not os.path.exists(f"{self.eventname}/GridOutputs")):
+            os.mkdir(f"{self.eventname}/GridOutputs")
+
         with open(f"{self.eventname}/GridOutputs/gridfile.json", 'w') as f:
             json.dump(self.grid_dictionary, fp=f)
 
@@ -365,7 +367,7 @@ class ICGS:
         # Initialize outside loop to save time
         parallel = Parallel(n_jobs=self.ncores, verbose=0)
         for j in range(len(self.grid_keys)):
-            print(f'Starting ICGS for {self.grid_keys[j]} grid.')
+            print(f'- Starting ICGS for {self.grid_keys[j]} grid.')
             grid_array = self.grid_arrays[j]
             self.pars_template = [self.grid_dictionary[self.grid_keys[j]][key][0] for key in
                                   self.parnames[self.modnumber]]

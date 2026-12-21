@@ -6,22 +6,26 @@ This module can be called with the method `ICGS()`
 
 ```
 import RTModel
-rtm = RTModel.RTModel('/event001')
-rtm.config_ICGS(grid_dictionary = './LSGrid.json')
+grid_file_path_ = "put_your_path_here"
+event_path_ = "put_your_event_path_here"
+rtm = RTModel.RTModel(event_path_)
+rtm.config_ICGS(grid_file_path=grid_file_path_)
 rtm.Reader()
 rtm.InitCond()
-rtm.launch_fits('PS')
-rtm.ModelSelector('PS')
+rtm.launch_fits("PS")
+rtm.ModelSelector("PS")
 rtm.ICGS()
-rtm.launch_fits('LS')
+rtm.launch_fits("LS")
 ```
 
 The ICGS can also be used with the `run()` method. In either case, `config_ICGS()` must be called.
 
 ```
 import RTModel
-rtm = RTModel.RTModel('/event001')
-rtm.config_ICGS(grid_dictionary = './LSGrid.json')
+grid_file_path_ = "put_your_path_here"
+event_path_ = "put_your_event_path_here"
+rtm = RTModel.RTModel(event_path_)
+rtm.config_ICGS(grid_file_path = grid_file_path_)
 rtm.run()
 ```
 

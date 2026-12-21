@@ -167,7 +167,7 @@ class SelectInitConds:
         # ----------------------
         # Step 1: select top 13 (number_of_best_models_before_q_filter) unique (q,s)
         # ----------------------
-        print('Picking best models. 1 alpha per q,s pair allowed.')
+        print('- Picking best models. 1 alpha per q,s pair allowed.')
         saved_skipped_indices = []
         last_step1_model_index = 0
         for model_index in range(n_models):
@@ -185,12 +185,12 @@ class SelectInitConds:
                     best_grid_model_indices.append(current_index)
                     best_grid_model_q_s_tuples.append((q, s))
                 else:
-                    print("No more models improve the chi2 over the pspl!")
+                    print("- No more models improve the chi2 over the pspl!")
                     delta_chi2_le_0_flag = 1
                     break
         # If we already have all models that improve chi2, print and go to best_model_indices part:
         if delta_chi2_le_0_flag:
-            print(f'{len(best_grid_model_indices)} initial conditions selected')
+            print(f'- {len(best_grid_model_indices)} initial conditions selected')
 
         # ----------------------
         # Step 2: fill remaining slots to reach number_of_final_models (20)
@@ -220,13 +220,13 @@ class SelectInitConds:
                             best_grid_model_indices.append(current_index)
                             best_grid_model_q_s_tuples.append((q, s))
                         else:
-                            print("No more models improve the chi2 over the pspl!")
+                            print("- No more models improve the chi2 over the pspl!")
                             delta_chi2_le_0_flag = 1
                             break
             # however, if there are less than 4 unique mass ratios, try to add more
             else:
-                print("Warning! Less than 4 unique mass ratios in the initial conditions")
-                print("Adding more initial conditions")
+                print("- Warning! Less than 4 unique mass ratios in the initial conditions")
+                print("- Adding more initial conditions")
                 # batch_sizes = [3, 2, 2]
                 # That's what we have /\ , but writing it more generic:
                 number_of_models_that_are_needed = number_of_final_models - number_of_best_models_before_q_filter
@@ -263,12 +263,12 @@ class SelectInitConds:
                                         best_grid_model_q_s_tuples.append((q, s))
                                         # print(f'Step 3a: {len(best_grid_model_indices)} initial conditions selected')
                                     else:
-                                        print("No more models improve the chi2 over the pspl!")
+                                        print("- No more models improve the chi2 over the pspl!")
                                         # print(f'Step 3b: {len(best_grid_model_indices)} initial conditions selected')
                                         delta_chi2_le_0_flag = 1
                                         break
                     else:
-                        print('Enough unique q added, adding skipped models.')
+                        print('- Enough unique q added, adding skipped models.')
                         # if minimum unique q is reached, complete with next models from skipped models
                         # calculate how many more models are needed to reach 20
                         number_of_models_needed = number_of_final_models - len(best_grid_model_indices)
@@ -290,7 +290,7 @@ class SelectInitConds:
                                     best_grid_model_q_s_tuples.append((q, s))
                                     # print(f'Step 3d: {len(best_grid_model_indices)} initial conditions selected')
                                 else:
-                                    print("No more models improve the chi2 over the pspl!")
+                                    print("- No more models improve the chi2 over the pspl!")
                                     # print(f'Step 3b: {len(best_grid_model_indices)} initial conditions selected')
                                     delta_chi2_le_0_flag = 1
                                     break
@@ -312,16 +312,16 @@ class SelectInitConds:
         self.LS_InitConds()
         u0_plus_best_grid_models = self.best_grid_models.copy()
         if u0_plus_best_grid_models.shape == 0:
-            print("Warning: No models from u0_plus grid improved the chi2. Fits not launched.")
+            print(" - Warning: No models from u0_plus grid improved the chi2. Fits not launched.")
         # now u0-
         self.grid_output = grid_output_placeholder[grid_output_placeholder['u0']<0].reset_index(drop=True)
         self.reference_chi2 = reference_chi2_array[1]
-        print(self.reference_chi2)
+        #print(self.reference_chi2)
         #with the values for u0 <0 assigned to self.grid_output, we just call LS_InitConds
         self.LS_InitConds()
         u0_minus_best_grid_models = self.best_grid_models.copy()
         if u0_minus_best_grid_models.shape == 0:
-            print("Warning: No models from u0_minus grid improved the chi2. Fits not launched.")
+            print("- Warning: No models from u0_minus grid improved the chi2. Fits not launched.")
         #Merge u0 >/< 0 best models into one dataframe
         self.best_grid_models = pd.concat([u0_plus_best_grid_models,u0_minus_best_grid_models],ignore_index=True)
         #reset self.grid outputs and self.reference_chi2
@@ -342,47 +342,47 @@ class SelectInitConds:
 #####
 #Under Construction
 #####
-class GridCreator:
-    def __init__(self,modelcode=None,save_path=None):
-        self.modelcode = modelcode
-        self.save_path=save_path
-        self.modelcodes = ['PS', 'PX', 'BS', 'BO', 'LS', 'LX', 'LO', 'LK', 'TS', 'TX', 'TO']
-        self.parnames = [['u0','tE','t0','rho'],
-                    ['u0','tE','t0','rho','piN','piE'],
-                    ['tE','FR','u01','u02','t0','t02','rho'],
-                    ['tE','FR','u01','u02','t0','t02','rho','piN','piE','gamma1','gamma2','gammaz'],
-                    ['s','q','u0','alpha','rho','tE','t0'],
-                    ['s','q','u0','alpha','rho','tE','t0','piN','piE'],
-                    ['s','q','u0','alpha','rho','tE','t0','piN','piE','gamma1','gamma2','gammaz'],
-                    ['s','q','u0','alpha','rho','tE','t0','piN','piE','gamma1','gamma2','gammaz','sz_s','a_s3d'],
-                    ['s','q','u0','alpha','rho','tE','t0','s2','q2','beta'],
-                    ['s','q','u0','alpha','rho','tE','t0','s2','q2','beta','piN','piE']]
-
-    def create_grid(self):
-
-        #creates the grid dictionary objecr
-        while self.modelcode not in self.modelcodes:
-            self.model_code=input("Enter a valid model code")
-        if self.save_path is None:
-            self.save_path = input("Enter a name for the grid_file")
-
-        model_index = self.model_codes.index
-
-    def create_uniform_array(self,start,stop,npoints,log=False,base=None):
-        """
-        Uses numpy.linspace/logspace to create uniform array
-        Unlike in np.logspace, give the start/stop in linear space.
-        Endpoints are inclusive.
-        """
-        if log:
-            if base is None:
-                base=10
-            start = math.log(start,base=base)
-            start = math.log(start, base=base)
-            uniform_array = np.logspace(start=start,stop=stop,num=npoints,base=base)
-        else:
-            uniform_array = np.linspace(start=start,stop=stop, num=npoints)
-        return uniform_array
+# class GridCreator:
+#     def __init__(self,modelcode=None,save_path=None):
+#         self.modelcode = modelcode
+#         self.save_path=save_path
+#         self.modelcodes = ['PS', 'PX', 'BS', 'BO', 'LS', 'LX', 'LO', 'LK', 'TS', 'TX', 'TO']
+#         self.parnames = [['u0','tE','t0','rho'],
+#                     ['u0','tE','t0','rho','piN','piE'],
+#                     ['tE','FR','u01','u02','t0','t02','rho'],
+#                     ['tE','FR','u01','u02','t0','t02','rho','piN','piE','gamma1','gamma2','gammaz'],
+#                     ['s','q','u0','alpha','rho','tE','t0'],
+#                     ['s','q','u0','alpha','rho','tE','t0','piN','piE'],
+#                     ['s','q','u0','alpha','rho','tE','t0','piN','piE','gamma1','gamma2','gammaz'],
+#                     ['s','q','u0','alpha','rho','tE','t0','piN','piE','gamma1','gamma2','gammaz','sz_s','a_s3d'],
+#                     ['s','q','u0','alpha','rho','tE','t0','s2','q2','beta'],
+#                     ['s','q','u0','alpha','rho','tE','t0','s2','q2','beta','piN','piE']]
+#
+#     def create_grid(self):
+#
+#         #creates the grid dictionary objecr
+#         while self.modelcode not in self.modelcodes:
+#             self.model_code=input("Enter a valid model code")
+#         if self.save_path is None:
+#             self.save_path = input("Enter a name for the grid_file")
+#
+#         model_index = self.model_codes.index
+#
+#     def create_uniform_array(self,start,stop,npoints,log=False,base=None):
+#         """
+#         Uses numpy.linspace/logspace to create uniform array
+#         Unlike in np.logspace, give the start/stop in linear space.
+#         Endpoints are inclusive.
+#         """
+#         if log:
+#             if base is None:
+#                 base=10
+#             start = math.log(start,base=base)
+#             start = math.log(start, base=base)
+#             uniform_array = np.logspace(start=start,stop=stop,num=npoints,base=base)
+#         else:
+#             uniform_array = np.linspace(start=start,stop=stop, num=npoints)
+#         return uniform_array
 
 
 
