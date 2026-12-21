@@ -1,5 +1,5 @@
 # Initial Condition Grid Search
-In addition to the parameter space exploration methods included in the `InitCond` and `ModelSelector` modules, there is an optional grid search module that can be used to provide initial conditions in place of or in addition to the standard approach. This module is called after the `InitCond` and before `Levmar`. The grid search is based on the initial condition grid search (ICGS) approach described in [Bennett 2010](https://scixplorer.org/abs/2010ApJ...716.1408B/abstract), where the chi2 of each model in the grid is evaluated, but optimization is only performed on the best initial conditions on the grid. This method was designed to be effective for low mass planetary microlensing events but could be used for any model class in RTModel. 
+In addition to the parameter space exploration methods included in the `InitCond` and `ModelSelector` modules, there is an optional grid search module that can be used to provide initial conditions in place of or in addition to the standard approach. This module is called after the `InitCond` and before `Levmar`. The grid search is based on the initial condition grid search (ICGS) approach described in [Bennett 2010](https://scixplorer.org/abs/2010ApJ...716.1408B/abstract), where the chi2 of each model in the grid is evaluated, but optimization is only performed on the best initial conditions on the grid. This method was designed to be effective for low mass planetary microlensing events but could be used for any model class in RTModel. An example notebook and simulated Roman event are provided in `jupyter` and `events`.
 
 ## The `ICGS` Module
 This module can be called with the method `ICGS()`
@@ -29,14 +29,14 @@ rtm.run()
 
 In addition to calling the `Reader` and `InitCond` modules, this code configures the initial condition grid search code with `config_ICGS()` and runs it for the LS model search in addition to the standard binary lens initial conditions produced by RTModel's template search. 
 
-The `ICGS` module creates the following files in a directory called `GridOuputs`:
+The `ICGS` module creates the following files in a directory called `GridOuputs`. This directory is deleted by default in the end of run cleanup. :
 - `{modeltype}ICGSbest_models.csv`: a csv containing the inital conditions selected from the grid. The file name starts with the model category the grid was run on, e.g, `LSICGSbest_models.csv`.
-- `{modeltype}ICGS.csv`: a csv containing the model parameters and chi squared for every model on the grid.
+- `{modeltype}ICGS.pq`: a parquet file containing the model parameters and chi squared for every model on the grid. Parquet is used rather than an ASCII format because the grid files can be quite large.
 - The resulting inital conditions are also added to the RTModel initial conditions file (e.g, `LSInitConds.txt`). They can be appended to the initial conditions created by the `InitCond()` module or can overwrite them (see below)
-- Finally, the full grid json file (described below) is printed).
+- Finally, the full grid json file (described below) is printed. 
 
 ## Defining the Grid
-The ICGS works best when the parameters for a simpler model can be well defined. For example, if the PS fit returns relatively accurate parameters, the LS initial condition grid search can scan over `s`, `q`, and `alpha`, perturbatively searching for good solutions while holding the single lens parameters fixed. The user can tell the module which parameters to scan and which to hold fixed by providing it with a JSON file. A very sparse example of such a file for the LS model class is displayed below. Examples of denser grids can be found in the directory [`grid_dictionaries`](https://github.com/jonhulberg/RTModel/tree/main/RTModel/icgs/grid_dictionaries).
+The ICGS works best when the parameters for a simpler model can be well defined. For example, if the PS fit returns relatively accurate parameters, the LS initial condition grid search can scan over `s`, `q`, and `alpha`, perturbatively searching for good solutions while holding the single lens parameters fixed. The user can tell the module which parameters to scan and which to hold fixed by providing it with a JSON file. A very sparse example of such a file for the LS model class is displayed below. Examples of denser grids can be found in the directory [`grid_dictionaries`](../RTModel/icgs/grid_dictionaries).
 
 ```
 {"modelcode": "LS",
@@ -89,14 +89,14 @@ The user may provide multiple grids for `RTModel` to search over. This is useful
 
 
 
-Currently, support is only provided for retrieving fixed values from the PS and PX fits for LS and LX searches, respectively, but support will be added in the future for triple lens models. Additionally, the code for this parameter retrieval is written in the class [`FindFixedParameters()`](https://github.com/jonhulberg/RTModel/blob/7200091e7a1a828e01e8a64e2d141aa4d800ca49/RTModel/icgs/icgs_helpers.py#L7). Interested users can add a method for any of the model categories in  `RTModel` and recompile the code. 
+Currently, support is only provided for retrieving fixed values from the PS and PX fits for LS and LX searches, respectively, but support will be added in the future for triple lens models. Additionally, the code for this parameter retrieval is written in the class [`FindFixedParameters()`](../RTModel/icgs/icgs_helpers.py#L7). Interested users can add a method for any of the model categories in  `RTModel` and recompile the code. 
 
 ## Selection of Initial Conditions
-After running the grid search, the `ICGS` module uses the class [`SelectInitConds()`](https://github.com/jonhulberg/RTModel/blob/5c0d2c2aa6a532cc4b9c8d0ec9ce1e4fcd9571a7/RTModel/icgs/icgs_helpers.py#L120). This class currently has methods defined for retrieving the best initial conditions from the LS and LX grid searches. The user can define their own methods for other model categories, and in the future we will add support for more categories. For LS and LX, the 20 best fitting models are selected, but repeats of the same `q` and `s` values with different values of `alpha` are ignored so that multiple solutions can be found.
+After running the grid search, the `ICGS` module uses the class [`SelectInitConds()`](../RTModel/icgs/icgs_helpers.py#L111). This class currently has methods defined for retrieving the best initial conditions from the LS and LX grid searches. The user can define their own methods for other model categories, and in the future we will add support for more categories. For LS and LX, the 20 best fitting models are selected, but repeats of the same `q` and `s` values with different values of `alpha` are ignored so that multiple solutions can be found.
 
 ## Options
 
-For the calculation of lightcurves and their  chi squared, the `ICGS` module uses the same options provided to `LevMar`. Users may refer to [Fitting.md](https://github.com/jonhulberg/RTModel/blob/5c0d2c2aa6a532cc4b9c8d0ec9ce1e4fcd9571a7/RTModel/icgs/icgs_helpers.py#L120).
+For the calculation of lightcurves and their  chi squared, the `ICGS` module uses the same options provided to `LevMar`. Users may refer to [Fitting.md](Fitting.md).
 
 Additional options to control the grid search can be provided to the `config_ICGS` function. These options and their default values are enumerated below.
 - `grid_dictionary = None`: a python grid dictionary which can be provided instead of a path to a JSON file.
