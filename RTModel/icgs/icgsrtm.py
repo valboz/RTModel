@@ -389,7 +389,7 @@ class ICGS:
     def create_initial_conditions(self):
         #['PS', 'PX', 'BS', 'BO', 'LS', 'LX', 'LO', 'LK', 'TS', 'TX']
 
-        self.grid_results.to_csv(f"{self.eventname}/GridOutputs/{self.model_type}ICGS.csv",index=None,)
+        self.grid_results.to_parquet(f"{self.eventname}/GridOutputs/{self.model_type}ICGS.pq",index=None,)
         init_conds_selector = SelectInitConds(self.modnumber, self.grid_results,self.eventname,self.reference_chi2)
         print(self.reference_chi2)
         self.icgs_initial_conditions = init_conds_selector.best_grid_models
